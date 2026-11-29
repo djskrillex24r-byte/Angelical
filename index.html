@@ -245,8 +245,8 @@ input,select{background:color-mix(in srgb,var(--ac) 6%,var(--card));border:1px s
     </div>
     <label for="adu"><i class="ic" style="--m:var(--i-hour)"></i>Duración del procedimiento</label>
     <select id="adu"><option value="">Elige la duración…</option><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="45">45 minutos</option><option value="60">1 hora</option><option value="75">1 hora 15 minutos</option><option value="90">1 hora 30 minutos</option><option value="105">1 hora 45 minutos</option><option value="120">2 horas</option><option value="150">2 horas 30 minutos</option><option value="180">3 horas</option><option value="240">4 horas</option></select>
-    <label for="ap"><i class="ic" style="--m:var(--i-layers)"></i>Procedimientos (elige uno o varios)</label>
-    <div class="aprow" id="aprow"><select id="ap"></select><button type="button" class="pbtn" id="per">PERSONAL</button></div>
+    <label for="apq"><i class="ic" style="--m:var(--i-layers)"></i>Procedimientos (elige uno o varios)</label>
+    <div class="aprow" id="aprow"><div class="cb" id="apc" style="flex:1;min-width:0"><input id="apq" autocomplete="off" placeholder="Buscar procedimiento…"><div class="sg" id="sgP" hidden></div></div><select id="ap" hidden></select><button type="button" class="pbtn" id="per">PERSONAL</button></div>
     <div id="aitems" style="margin-top:8px"></div>
     <button class="go" id="adds">Agendar cita</button>
     <button type="button" class="sec" id="acan" style="width:100%;margin-top:8px" hidden>Cancelar edición</button>
@@ -340,16 +340,16 @@ function ds(k){var d=new Date();d.setDate(d.getDate()+k);return d.getFullYear()+
 function allNames(){var nm=uniq('name'),seen={};nm.forEach(function(v){seen[norm(v)]=1});ag.map(function(a){return a.n}).concat(cl).forEach(function(n){if(!seen[norm(n)]){seen[norm(n)]=1;nm.push(n)}});return nm.filter(function(n){return cx.indexOf(norm(n))<0}).sort(function(a,b){return a.localeCompare(b)})}
 function dlabel(d){var s=new Date(d+'T12:00:00').toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long'});return(d===ds(0)?'Hoy · ':d===ds(1)?'Mañana · ':'')+s.charAt(0).toUpperCase()+s.slice(1)}
 function selAp(){var s=$('ap'),c=s.value;s.innerHTML='<option value="">Elige un procedimiento…</option>'+procs.map(function(x){return '<option value="'+esc(x.n).replace(/"/g,'&quot;')+'">'+esc(x.n)+(x.p?' · '+money(x.p):'')+'</option>'}).join('');s.value=c;if(s.selectedIndex<0)s.selectedIndex=0}
-function fmtH(h){if(!h)return'—';var p=h.split(':'),H=+p[0];return(H%12||12)+':'+p[1]+' '+(H>=12?'p. m.':'a. m.')}
+function fmtH(h){if(!h)return'—';var p=normH(h).split(':'),H=+p[0];return(H%12||12)+':'+p[1]+' '+(H>=12?'p. m.':'a. m.')}
 (function(){var h='<option value="">--</option>',m='',i;for(i=1;i<=12;i++)h+='<option value="'+i+'">'+i+'</option>';for(i=0;i<60;i+=5)m+='<option>'+String(i).padStart(2,'0')+'</option>';$('ahh').innerHTML=h;$('ahm').innerHTML=m;$('ahp').innerHTML='<option value="a">a. m.</option><option value="p">p. m.</option>'})();
 function syncH(){var h=+$('ahh').value;if(!h){$('ah').value='';return}var H=(h%12)+($('ahp').value==='p'?12:0);$('ah').value=String(H).padStart(2,'0')+':'+$('ahm').value}
 $('ahh').onchange=syncH;$('ahm').onchange=syncH;$('ahp').onchange=syncH;
 function setH(v){var p=(v||'').split(':'),H=+p[0];if(!v||isNaN(H)){$('ahh').value='';$('ahm').value='00';$('ahp').value='a';$('ah').value='';return}$('ahh').value=String(H%12||12);$('ahp').value=H>=12?'p':'a';$('ahm').value=p[1]||'00';if($('ahm').selectedIndex<0)$('ahm').selectedIndex=0;$('ah').value=v}
-function addMin(h,m){var p=h.split(':'),t=((+p[0])*60+(+p[1])+m)%1440;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')}
+function addMin(h,m){var p=normH(h).split(':'),t=((+p[0])*60+(+p[1])+m)%1440;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')}
 function fmtDu(m){var h=Math.floor(m/60),r=m%60;return(h?h+(h===1?' hora':' horas'):'')+(h&&r?' ':'')+(r?r+' min':'')}
 function duHtml(a){if(!a.du)return'';return'<div class="du"><b>'+fmtDu(a.du)+'</b>'+(a.h?'<small>'+fmtH(addMin(a.h,a.du))+' finaliza</small>':'')+'</div>'}
 function renderAg(){var f='up',t=ds(0),out='',last='',q=ag.filter(function(a){return vsel?a.d===vsel:(a.d===t||a.d===ds(1))});
- q.sort(function(a,b){var x=a.d+(a.h||''),y=b.d+(b.h||'');return f==='past'?(y<x?-1:1):(x<y?-1:1)});
+ q.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:((toMin(a.h||'00:00')-toMin(b.h||'00:00'))||(String(a.id)>String(b.id)?1:-1))});
  q.forEach(function(a){if(a.d!==last){last=a.d;var c=q.filter(function(z){return z.d===a.d&&!z.per}).length;out+='<div class="day">'+dlabel(a.d)+' <span>· '+c+(c===1?' cita':' citas')+'</span></div>'}
   out+='<div class="ap'+(a.per?' per':'')+(a.ok?' dn':'')+'">'+(a.per?'<span class="pdot" title="Personal"></span>':'<button class="ck'+(a.d>t?' fut':'')+'" data-k="'+a.id+'" title="Atendida">✓</button>')+'<div class="h">'+fmtH(a.h)+'</div><div class="i"><b>'+esc(a.n)+'</b>'+(a.per?'<small>Personal</small>':'')+(a.ps&&a.ps.length?a.ps:(a.p?[a.p]:[])).map(function(n){return '<small>'+esc(n)+(pOf(n)?' · '+money(pOf(n)):'')+'</small>'}).join('')+'</div>'+duHtml(a)+(a.ok?'':'<div class="bt">'+'<button class="ab" data-e="'+a.id+'">EDITAR</button>'+'<button class="ab" data-x="'+a.id+'">BORRAR</button></div>')+'</div>'});
  $('al').innerHTML=out;$('empty4').hidden=q.length>0;$('empty4').textContent=vsel?'No hay citas para este día.':'No hay citas para hoy ni para mañana.';$('vl').textContent=vsel?'Mostrando: '+dlabel(vsel):'Mostrando: hoy y mañana';
@@ -370,7 +370,7 @@ async function post(obj){var body=JSON.stringify(obj);
  try{var r=await fetch(SHEET_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:body});var j=await r.json();offSheet=false;updOff();return!!(j&&j.ok)}
  catch(e){try{await fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:body});offSheet=false;updOff();return true}catch(e2){offSheet=true;updOff();return false}}}
 function citaOut(a){var ps=a.ps&&a.ps.length?a.ps:(a.p?[a.p]:[]);return{Id:String(a.id),Cliente:a.n,Fecha:a.d,Hora:a.h||'',Duracion:a.du||'',Procedimientos:a.per?'PERSONAL':ps.join(' + '),Atendida:!!a.ok}}
-function fromSheet(o){var pr0=String(o.Procedimientos||''),per0=pr0==='PERSONAL',ps=per0?[]:pr0.split(' + ').filter(Boolean);return{per:per0,id:Number(o.Id)||o.Id,n:o.Cliente,d:normDate(o.Fecha),h:String(o.Hora||''),du:+o.Duracion||0,ps:ps,p:ps.join(' + '),ok:String(o.Atendida).toUpperCase()==='SI',sy:true}}
+function fromSheet(o){var pr0=String(o.Procedimientos||''),per0=pr0==='PERSONAL',ps=per0?[]:pr0.split(' + ').filter(Boolean);return{per:per0,id:Number(o.Id)||o.Id,n:o.Cliente,d:normDate(o.Fecha),h:normH(o.Hora),du:+o.Duracion||0,ps:ps,p:ps.join(' + '),ok:String(o.Atendida).toUpperCase()==='SI',sy:true}}
 function mergeAg(rows){var m={},dels=getDel().map(String),keep=[];
  rows.forEach(function(o){m[String(o.Id)]=o});
  ag.forEach(function(a){var k=String(a.id),s=m[k];
@@ -456,7 +456,7 @@ function confirmCita(a){if(gate())return;
   recs.push(rec);persist();addCl(a.n);a.ok=true;a.sy=false;a.rid=rec.id;persistA();$('cm').hidden=true;all();sheetSend(rec,true);
   $('amsg').textContent='Cita confirmada y registrada en el listado \u2713';setTimeout(function(){$('amsg').textContent=''},3500)}}
 var editA=null;
-function resetA(){editA=null;$('ad').value=ds(0);cliSet('anS','an','');setPer(false);$('ap').selectedIndex=0;avis=[];renderAI();$('adu').selectedIndex=0;setH('');$('adds').textContent='Agendar cita';$('acan').hidden=true}
+function resetA(){editA=null;$('ad').value=ds(0);cliSet('anS','an','');setPer(false);$('ap').selectedIndex=0;$('apq').value='';avis=[];renderAI();$('adu').selectedIndex=0;setH('');$('adds').textContent='Agendar cita';$('acan').hidden=true}
 var avis=[];
 function pOf(n){var x=procs.filter(function(y){return y.n===n})[0];return x?+x.p||0:0}
 function renderAI(){var t=0;$('aitems').innerHTML=avis.map(function(n,i){var p=pOf(n);t+=p;return '<div class="it"><span>'+esc(n)+(p?' · '+money(p):'')+'</span><button type="button" class="x" data-j="'+i+'" title="Quitar">×</button></div>'}).join('')+(avis.length&&t?'<div class="mut" style="text-align:right">Total: <b>'+money(t)+'</b></div>':'')}
@@ -464,10 +464,21 @@ $('ap').onchange=function(){var v=$('ap').value;if(!v)return;if(avis.indexOf(v)<
 $('aitems').onclick=function(e){var j=e.target.getAttribute('data-j');if(j===null)return;avis.splice(+j,1);renderAI()};
 $('acan').onclick=resetA;
 var per=false;
-function setPer(v){per=!!v;$('per').classList.toggle('on',per);$('per').textContent=per?'PERSONAL ✓':'PERSONAL';$('ap').hidden=per;$('aitems').hidden=per;$('aprow').classList.toggle('pers',per);$('an').placeholder=per?'Escribe el título (ej. Cita médica)…':'Escribe el nombre del paciente…';$('sgA').hidden=true}
+function setPer(v){per=!!v;$('per').classList.toggle('on',per);$('per').textContent=per?'PERSONAL ✓':'PERSONAL';$('apc').hidden=per;$('sgP').hidden=true;$('aitems').hidden=per;$('aprow').classList.toggle('pers',per);$('an').placeholder=per?'Escribe el título (ej. Cita médica)…':'Escribe el nombre del paciente…';$('sgA').hidden=true}
 $('per').onclick=function(){setPer(!per)};
+function pList(){var q=norm($('apq').value.trim()),out='';
+ procs.filter(function(x){return avis.indexOf(x.n)<0&&(!q||norm(x.n).indexOf(q)>-1)}).forEach(function(x){out+='<div data-v="'+esc(x.n).replace(/"/g,'&quot;')+'">'+esc(x.n)+(x.p?' · '+money(x.p):'')+'</div>'});
+ if(!out)out='<div style="cursor:default;color:var(--mut)">'+(procs.length?'Sin coincidencias':'Aún no hay procedimientos: agrégalos en Reportes')+'</div>';
+ $('sgP').innerHTML=out;$('sgP').hidden=false}
+function pAdd(v){if(avis.indexOf(v)<0)avis.push(v);$('apq').value='';$('sgP').hidden=true;renderAI()}
+$('apq').oninput=pList;$('apq').onfocus=pList;
+$('apq').onblur=function(){setTimeout(function(){$('sgP').hidden=true},200)};
+$('apq').onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();var d=$('sgP').querySelector('div[data-v]');if(d)pAdd(d.getAttribute('data-v'))}};
+$('sgP').onmousedown=function(e){e.preventDefault()};
+$('sgP').onclick=function(e){var d=e.target.closest('div[data-v]');if(d)pAdd(d.getAttribute('data-v'))};
 var vsel='';
-function toMin(h){var p=h.split(':');return(+p[0])*60+(+p[1])}
+function normH(v){v=String(v||'').trim();var m=v.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap])?\.?\s*m?\.?$/i);if(!m)return v;var H=+m[1];if(m[3])H=(H%12)+(m[3].toLowerCase()==='p'?12:0);return String(H).padStart(2,'0')+':'+m[2]}
+function toMin(h){var p=normH(h).split(':');return(+p[0])*60+(+p[1])}
 function setV(d){vsel=d||'';$('vhm').classList.toggle('on',!vsel);$('vd').parentNode.classList.toggle('on',!!vsel);$('vcs').textContent=vsel?vsel.split('-').reverse().join('/'):'Elegir día';renderAg()}
 $('vhm').onclick=function(){$('vd').value='';setV('')};
 $('vd').onchange=function(){setV($('vd').value)};
